@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>מדידת חלון ב-AR והצעת מחיר</title>
+<script>
+window.VL = null;
+window.addEventListener('vlaunch-initialized', e => { window.VL = e.detail; window.dispatchEvent(new Event('vl-ready')); });
+</script>
+<script src="https://launchar.app/sdk/v1?key=dDqW65mwe2oX6wUq5Edm6JbUjmMjpDt7"></script>
+<link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;600;800&display=swap" rel="stylesheet">
+<script>
+/* ======= הגדרות העסק – לערוך כאן ======= */
+const CONFIG = {
+  businessName: "שם העסק",
+  whatsapp: "9725XXXXXXXX",        // מספר וואטסאפ בפורמט בינלאומי, בלי + ובלי מקפים
+  install: 80,                      // התקנה לחלון (₪)
+  minArea: 0.5,                     // שטח מינימלי לחיוב (מ"ר)
+  overlap: 0,                       // תוספת חפיפה לכל צד (מ"מ)
+  trackPerMeter: 45,                // מסילה למטר רץ (₪)
+  types: [                          // מחיר למ"ר; track:true = מחייב מסילה
+    { id: "fixed", name: "רשת קבועה במסגרת", price: 220 },
+    { id: "slide", name: "רשת הזזה על מסילה", price: 280, track: true },
+    { id: "roll",  name: "רשת גלילה", price: 390 },
+    { id: "pleat", name: "רשת פליסה (אקורדיון)", price: 520, track: true }
+  ]
+};
+</script>
+<style>
+:root{--band:#0b1f4b;--acc:#e0115f;--bg:#f4f6fb;--ink:#0b1f4b;--mut:#4a5a7c;--line:#d5dcea}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Assistant,system-ui,sans-serif}
+h1,h2{margin:0;line-height:1.1}
+button,input,select{font:inherit;font-size:16px}
+button{min-height:48px;border-radius:12px;border:0;padding:0 20px;font-weight:800;cursor:pointer}
+.pri{background:var(--acc);color:#fff}.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+input,select{width:100%;min-height:46px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:#fff;color:var(--ink)}
+label{display:grid;gap:4px;font-size:14px;color:var(--mut)}
+header{background:var(--band);color:#fff;padding:22px 16px}
+header h1{font-size:30px}header p{margin:6px 0 0;color:#c9d3ee}
+.wrap{max-width:560px;margin:0 auto;padding:16px;display:grid;gap:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.steps{margin:0;padding-inline-start:20px;color:var(--mut)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.total{background:var(--band);color:#fff;border-radius:12px;padding:14px}
+.total b{display:block;font-size:40px;line-height:1.1}
+.lines{font-size:14px;color:#c9d3ee}
+.cta{display:flex;gap:8px;flex-wrap:wrap}.cta>*{flex:1 1 150px}
+.wa{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;background:#25d366;color:#fff;font-weight:800;text-decoration:none}
+.note{font-size:13px;color:var(--mut)}
+[hidden]{display:none!important}
+/* שכבת AR */
+#ov{position:fixed;inset:0;display:none;color:#fff;font-family:Assistant,system-ui,sans-serif}
+#ov .top{position:absolute;top:0;inset-inline:0;padding:14px;background:linear-gradient(#000a,#0000);text-align:center}
+#ov .top b{font-size:20px;display:block}
+#ov .live{font-size:34px;font-weight:800;text-shadow:0 2px 8px #000}
+#ov .bot{position:absolute;bottom:0;inset-inline:0;padding:18px;display:flex;gap:10px;justify-content:center;background:linear-gradient(#0000,#000a)}
+#ov .bot button{min-height:60px}
+#add{flex:1;max-width:260px;font-size:20px}
+.dots{display:flex;gap:6px;justify-content:center;margin-top:6px}
+.dots i{width:12px;height:12px;border-radius:50%;border:2px solid #fff}
+.dots i.on{background:var(--acc);border-color:var(--acc)}
+</style>
+</head>
+<body>
+<header>
+  <h1>מדדו את החלון עם הטלפון</h1>
+  <p>מכוונים את המצלמה, מסמנים 4 פינות, ומקבלים מחיר מיד.</p>
+</header>
+
+<div class="wrap">
+  <section class="card" id="start">
+    <h2 style="font-size:22px">איך מודדים</h2>
+    <ol class="steps">
+      <li>עמדו מול החלון במרחק של כמטר.</li>
+      <li>הזיזו את הטלפון לאט מצד לצד עד שמופיעה טבעת על הקיר או על המסגרת.</li>
+      <li>כוונו את הטבעת לפינה ולחצו "סמן נקודה", לפי הסדר: עליונה ימנית, עליונה שמאלית, תחתונה שמאלית, תחתונה ימנית.</li>
+      <li>כוונו למסגרת ולא לזכוכית, כי המצלמה לא "רואה" זכוכית.</li>
+    </ol>
+    <div class="cta" style="margin-top:12px">
+      <button class="pri" id="go">התחלת מדידה</button>
+      <button class="pri" id="ios" hidden>פתיחת המדידה באייפון</button>
+    </div>
+    <p class="note" id="iosnote" hidden>באייפון: לחצו על הכפתור ואז על "Open" בחלונית שתופיע. אין צורך להתקין אפליקציה.</p>
+    <p class="note" id="nosup" hidden>המכשיר או הדפדפן הזה לא תומכים במדידת AR מהאתר (למשל אייפון). אפשר למדוד עם אפליקציית "מדידה" שמובנית באייפון, או עם מטר, ולהקליד את המידות למטה.</p>
+  </section>
+
+  <section class="card" id="res">
+    <h2 style="font-size:22px">המידות והמחיר</h2>
+    <div class="g2" style="margin-top:10px">
+      <label>רוחב (ס״מ)<input id="w" type="number" inputmode="decimal" step="0.5" min="10"></label>
+      <label>גובה (ס״מ)<input id="h" type="number" inputmode="decimal" step="0.5" min="10"></label>
+      <label>סוג רשת<select id="type"></select></label>
+      <label>כמות חלונות זהים<input id="qty" type="number" inputmode="numeric" min="1" value="1"></label>
+    </div>
+    <div class="total" style="margin-top:14px"><span>הצעת מחיר משוערת</span><b id="tot">—</b><div class="lines" id="lines"></div></div>
+    <div class="cta" style="margin-top:12px">
+      <a class="wa" id="wa" href="#" target="_blank" rel="noopener">שליחה בוואטסאפ</a>
+      <button class="sec" id="again">מדידה נוספת</button>
+    </div>
+    <p class="note">מדידת AR מדויקת בערך ל‑±1 ס״מ. המחיר הסופי נקבע לאחר מדידת מתקין.</p>
+  </section>
+</div>
+
+<div id="ov">
+  <div class="top">
+    <b id="msg">הזיזו את הטלפון לאט עד שמופיעה טבעת</b>
+    <div class="live" id="live"></div>
+    <div class="dots" id="dots"><i></i><i></i><i></i><i></i></div>
+  </div>
+  <div class="bot">
+    <button class="sec" id="undo">ביטול</button>
+    <button class="pri" id="add">סמן נקודה</button>
+    <button class="sec" id="exit">יציאה</button>
+  </div>
+</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+const $ = id => document.getElementById(id);
+const NAMES = ["עליונה ימנית","עליונה שמאלית","תחתונה שמאלית","תחתונה ימנית"];
+
+/* ---------- מחשבון ---------- */
+$("type").innerHTML = CONFIG.types.map(t => `<option value="${t.id}">${t.name}</option>`).join("");
+const ils = n => "₪" + Math.round(n).toLocaleString("he-IL");
+function price(){
+  const wcm = +$("w").value, hcm = +$("h").value, q = Math.max(1, +$("qty").value || 1);
+  const t = CONFIG.types.find(x => x.id === $("type").value);
+  if (!(wcm > 0 && hcm > 0)) { $("tot").textContent = "—"; $("lines").textContent = ""; $("wa").removeAttribute("href"); return; }
+  const w = wcm*10 + 2*CONFIG.overlap, h = hcm*10 + 2*CONFIG.overlap;
+  const area = w*h/1e6, bill = Math.max(area, CONFIG.minArea);
+  const net = bill*t.price, tr = t.track ? CONFIG.trackPerMeter*w/1000 : 0, unit = net + tr + CONFIG.install, total = unit*q;
+  const L = [
+    `מידה: ${(w/10).toFixed(1)}×${(h/10).toFixed(1)} ס״מ (${area.toFixed(2)} מ״ר${bill>area?`, חיוב מינימלי ${bill} מ״ר`:""})`,
+    `רשת ${ils(net)}` + (t.track ? ` · מסילה ${ils(tr)}` : "") + ` · התקנה ${ils(CONFIG.install)}`,
+    q > 1 ? `ליחידה ${ils(unit)} × ${q}` : ""
+  ].filter(Boolean);
+  $("tot").textContent = ils(total);
+  $("lines").replaceChildren(...L.map(s => Object.assign(document.createElement("div"), {textContent: s})));
+  const text = [`בקשה להצעת מחיר – ${CONFIG.businessName}`, `${t.name}, ${q} יח׳`, `מידות פתח (מדידת AR): ${wcm}×${hcm} ס״מ`, ...L, `סה״כ משוער: ${ils(total)}`].join("\n");
+  $("wa").href = `https://wa.me/${CONFIG.whatsapp.replace(/\D/g,"")}?text=${encodeURIComponent(text)}`;
+}
+["w","h","qty","type"].forEach(i => $(i).addEventListener("input", price));
+
+/* ---------- AR ---------- */
+let supported = false;
+async function checkSupport(){
+  supported = false;
+  if (navigator.xr) { try { supported = await navigator.xr.isSessionSupported("immersive-ar"); } catch(e) {} }
+  const needLaunch = !!(window.VL && window.VL.launchRequired);
+  $("go").hidden = !supported;
+  $("ios").hidden = !needLaunch;
+  $("iosnote").hidden = !needLaunch;
+  $("nosup").hidden = supported || needLaunch;
+}
+$("ios").onclick = () => { try { VLaunch.launch(location.href); } catch(e) { location.href = window.VL.launchUrl; } };
+window.addEventListener("vl-ready", checkSupport);
+await checkSupport();
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight);
+renderer.xr.enabled = true;
+renderer.domElement.style.display = "none";
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 3));
+
+const reticle = new THREE.Mesh(
+  new THREE.RingGeometry(0.02, 0.028, 32).rotateX(-Math.PI/2),
+  new THREE.MeshBasicMaterial({ color: 0xffffff })
+);
+reticle.add(new THREE.Mesh(new THREE.CircleGeometry(0.003, 12).rotateX(-Math.PI/2), new THREE.MeshBasicMaterial({ color: 0xe0115f })));
+reticle.matrixAutoUpdate = false; reticle.visible = false; scene.add(reticle);
+
+const lineMat = new THREE.LineBasicMaterial({ color: 0xe0115f });
+let pts = [], marks = [], hitSource = null, session = null;
+const lineGeo = new THREE.BufferGeometry(), poly = new THREE.Line(lineGeo, lineMat); scene.add(poly);
+const liveGeo = new THREE.BufferGeometry(), liveLine = new THREE.Line(liveGeo, new THREE.LineDashedMaterial({ color: 0xffffff, dashSize: 0.01, gapSize: 0.01 }));
+scene.add(liveLine);
+
+function refresh(){
+  const arr = pts.length === 4 ? [...pts, pts[0]] : pts;
+  lineGeo.setFromPoints(arr);
+  [...$("dots").children].forEach((d,i) => d.classList.toggle("on", i < pts.length));
+  $("msg").textContent = pts.length < 4 ? `כוונו לפינה ה${NAMES[pts.length]} ולחצו "סמן נקודה"` : "";
+}
+
+$("ov").addEventListener("beforexrselect", e => e.preventDefault());
+
+$("go").onclick = async () => {
+  try {
+    session = await navigator.xr.requestSession("immersive-ar", {
+      requiredFeatures: ["hit-test"], optionalFeatures: ["dom-overlay"], domOverlay: { root: $("ov") }
+    });
+  } catch(e) { alert("לא ניתן להפעיל AR: " + e.message); return; }
+  renderer.xr.setReferenceSpaceType("local");
+  await renderer.xr.setSession(session);
+  $("ov").style.display = "block";
+  const viewer = await session.requestReferenceSpace("viewer");
+  try { hitSource = await session.requestHitTestSource({ space: viewer, entityTypes: ["plane","point"] }); }
+  catch(e) { hitSource = await session.requestHitTestSource({ space: viewer }); }
+  pts = []; marks.forEach(m => scene.remove(m)); marks = []; refresh();
+  session.addEventListener("end", () => { $("ov").style.display = "none"; hitSource = null; renderer.setAnimationLoop(null); });
+  renderer.setAnimationLoop(onFrame);
+};
+
+function onFrame(t, frame){
+  if (frame && hitSource) {
+    const hits = frame.getHitTestResults(hitSource);
+    if (hits.length) {
+      const pose = hits[0].getPose(renderer.xr.getReferenceSpace());
+      reticle.visible = true; reticle.matrix.fromArray(pose.transform.matrix);
+      if (pts.length && pts.length < 4) {
+        const p = new THREE.Vector3().setFromMatrixPosition(reticle.matrix);
+        liveGeo.setFromPoints([pts[pts.length-1], p]); liveLine.computeLineDistances(); liveLine.visible = true;
+        $("live").textContent = (pts[pts.length-1].distanceTo(p)*100).toFixed(1) + " ס״מ";
+      } else { liveLine.visible = false; $("live").textContent = ""; }
+    } else { reticle.visible = false; liveLine.visible = false; }
+  }
+  renderer.render(scene, camera);
+}
+
+$("add").onclick = () => {
+  if (!reticle.visible || pts.length >= 4) return;
+  const p = new THREE.Vector3().setFromMatrixPosition(reticle.matrix);
+  pts.push(p);
+  const m = new THREE.Mesh(new THREE.SphereGeometry(0.008, 16, 12), new THREE.MeshBasicMaterial({ color: 0xe0115f }));
+  m.position.copy(p); scene.add(m); marks.push(m);
+  refresh();
+  if (pts.length === 4) finish();
+};
+$("undo").onclick = () => { if (!pts.length) return; pts.pop(); scene.remove(marks.pop()); refresh(); };
+$("exit").onclick = () => session && session.end();
+
+function finish(){
+  const [tr, tl, bl, br] = pts, d = (a,b) => a.distanceTo(b);
+  const W = (d(tr,tl) + d(br,bl)) / 2, H = (d(tr,br) + d(tl,bl)) / 2;
+  $("w").value = (Math.round(W*200)/2).toFixed(1);   // ס"מ, עיגול ל-0.5
+  $("h").value = (Math.round(H*200)/2).toFixed(1);
+  price();
+  setTimeout(() => { session && session.end(); $("res").scrollIntoView({ behavior: "smooth" }); }, 600);
+}
+$("again").onclick = () => supported ? $("go").click() : $("w").focus();
+price();
+</script>
+</body>
+</html>
